@@ -141,8 +141,7 @@
     {% if source and n_games %}
       <div class="field">
         <label><input type="checkbox" name="copy_games" value="1" {% if values.get('copy_games') %}checked{% endif %}> Afrita líka spilin ({{ n_games }})</label>
-        <div class="hint">Spilin færast um jafnmarga daga og viðburðurinn og halda sömu klukkutímum. Skráningar fylgja ekki með. Stjórnendur spila fá boð þegar þú hefur staðfest nýja viðburðinn.</div>
-        {{ err(errors, 'copy_games') }}
+        <div class="hint">Spilin færast um jafnmarga daga og viðburðurinn og halda sömu klukkutímum. Spil sem rúmast ekki innan nýja tímans eru færð inn í hann og þú getur lagað tímann á eftir. Skráningar fylgja ekki með. Stjórnendur spila fá boð þegar þú hefur staðfest nýja viðburðinn.</div>
       </div>
     {% endif %}
 

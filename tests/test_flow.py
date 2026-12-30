@@ -504,11 +504,16 @@ class FlowTest(unittest.TestCase):
         data = {"name": "Spilamót II", "date": new_day, "time": "10:00", "end_date": "",
                 "end_time": "23:00", "listed": "1", "organizer_name": "Umsjón",
                 "organizer_email": "org@example.org", "copy_games": "1"}
-        # The games do not fit if the new event is cut short on the first day
+        # Games that do not fit in a shorter event are moved inside it
         resp = self.post(self.organizer, f"/new?copy={event['slug']}",
-                         {**data, "end_date": new_day, "end_time": "12:00"})
-        self.assertEqual(resp.status_code, 400)
-        self.assertIn("utan nýja tímans", resp.get_data(as_text=True))
+                         {**data, "name": "Stutt mót", "end_date": new_day, "end_time": "12:00"})
+        self.assertEqual(resp.status_code, 302)
+        with self.app.app_context():
+            short = get_db().execute("SELECT * FROM events WHERE name = 'Stutt mót'").fetchone()
+            games = get_db().execute("SELECT * FROM queues WHERE event_id = ?", (short["id"],)).fetchall()
+            self.assertEqual(len(games), 2)
+            for g in games:
+                self.assertTrue(short["starts_at"] <= g["starts_at"] < g["ends_at"] <= short["ends_at"])
 
         # A blank end date keeps the original's length of two days
         mail.outbox.clear()

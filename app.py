@@ -570,6 +570,16 @@ def shifted_games(source, new_starts_at: str) -> list[dict]:
     ]
 
 
+def fit_within(game: dict, starts_at: str, ends_at: str) -> dict:
+    """Move a copied game inside the event's time, shortening it only if it is longer
+    than the whole event. The organizer can adjust the time afterwards."""
+    first, last = to_local(starts_at), to_local(ends_at)
+    start, end = to_local(game["starts_at"]), to_local(game["ends_at"])
+    length = min(end - start, last - first)
+    start = min(max(start, first), last - length)
+    return {**game, "starts_at": to_db(start), "ends_at": to_db(start + length)}
+
+
 def day_span(event) -> int:
     """How many calendar days after the start date the event ends."""
     return (to_local(event["ends_at"]).date() - to_local(event["starts_at"]).date()).days
@@ -1113,14 +1123,8 @@ def create_app(overrides: dict | None = None) -> Flask:
         values, errors = parse_event_form(submitted, creating=True)
         games = []
         if source and not errors and request.form.get("copy_games"):
-            games = shifted_games(source, values["starts_at"])
-            outside = [g for g in games
-                       if g["starts_at"] < values["starts_at"] or g["ends_at"] > values["ends_at"]]
-            if outside:
-                errors["copy_games"] = (
-                    "Þessi spil myndu lenda utan nýja tímans: "
-                    + ", ".join(f"„{g['name']}“ ({fmt_range(g['starts_at'], g['ends_at'])})" for g in outside)
-                    + ". Lengdu viðburðinn eða afritaðu án spilanna og bættu þeim við á eftir.")
+            games = [fit_within(g, values["starts_at"], values["ends_at"])
+                     for g in shifted_games(source, values["starts_at"])]
         if not errors:
             try:
                 values["image"] = save_image(request.files.get("image"))
