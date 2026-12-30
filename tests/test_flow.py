@@ -504,15 +504,15 @@ class FlowTest(unittest.TestCase):
         data = {"name": "Spilamót II", "date": new_day, "time": "10:00", "end_date": "",
                 "end_time": "23:00", "listed": "1", "organizer_name": "Umsjón",
                 "organizer_email": "org@example.org", "copy_games": "1"}
-        # The night game would end after the event, which (unlike the original) has no end date
-        resp = self.post(self.organizer, f"/new?copy={event['slug']}", data)
+        # The games do not fit if the new event is cut short on the first day
+        resp = self.post(self.organizer, f"/new?copy={event['slug']}",
+                         {**data, "end_date": new_day, "end_time": "12:00"})
         self.assertEqual(resp.status_code, 400)
         self.assertIn("utan nýja tímans", resp.get_data(as_text=True))
 
-        end_day = (datetime.strptime(new_day, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
+        # A blank end date keeps the original's length of two days
         mail.outbox.clear()
-        resp = self.post(self.organizer, f"/new?copy={event['slug']}", {**data, "end_date": end_day,
-                                                                       "end_time": "03:00"})
+        resp = self.post(self.organizer, f"/new?copy={event['slug']}", {**data, "end_time": "03:00"})
         self.assertEqual(resp.status_code, 302, resp.get_data(as_text=True)[-3000:])
         self.assertFalse([m for m in mail.outbox if m["To"] == "gm@example.org"])  # not before verifying
         self.organizer.get(self.url(f"/c/{self.code_from(self.last_mail('org@example.org'))}"))

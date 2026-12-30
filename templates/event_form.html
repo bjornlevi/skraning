@@ -59,7 +59,7 @@
       <div class="field">
         <label class="lbl" for="end_date">Lýkur</label>
         <input type="date" id="end_date" name="end_date" value="{{ values.get('end_date', '') }}">
-        <div class="hint">Autt = sami dagur.</div>
+        <div class="hint">{% if source and source_days %}Autt = jafn margir dagar og á eldri viðburðinum.{% else %}Autt = sami dagur.{% endif %}</div>
       </div>
       <div class="field">
         <label class="lbl" for="end_time">kl.</label>

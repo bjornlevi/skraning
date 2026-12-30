@@ -570,6 +570,20 @@ def shifted_games(source, new_starts_at: str) -> list[dict]:
     ]
 
 
+def day_span(event) -> int:
+    """How many calendar days after the start date the event ends."""
+    return (to_local(event["ends_at"]).date() - to_local(event["starts_at"]).date()).days
+
+
+def with_copied_end_date(form, source):
+    """A blank end date on a copy means the event lasts as many days as the earlier one."""
+    start = parse_local(form.get("date", ""), "00:00")
+    if form.get("end_date") or start is None:
+        return form
+    end_date = to_local(to_db(start)).date() + timedelta(days=day_span(source))
+    return {**form.to_dict(), "end_date": end_date.isoformat()}
+
+
 def event_form_values(event) -> dict:
     """Values to prefill the event form from a stored event."""
     return {
@@ -1085,6 +1099,7 @@ def create_app(overrides: dict | None = None) -> Flask:
             own_events = [] if source else managed_events()
             return render_template("event_form.html", creating=True, need_password=need_password,
                                    source=source, n_games=n_games, own_events=own_events,
+                                   source_days=day_span(source) if source else 0,
                                    now=now_db(), values=values, errors=errors), status
 
         if request.method == "GET":
@@ -1094,7 +1109,8 @@ def create_app(overrides: dict | None = None) -> Flask:
         if request.form.get("website"):  # honeypot
             return redirect(url_for("sent", to="event"))
 
-        values, errors = parse_event_form(request.form, creating=True)
+        submitted = with_copied_end_date(request.form, source) if source else request.form
+        values, errors = parse_event_form(submitted, creating=True)
         games = []
         if source and not errors and request.form.get("copy_games"):
             games = shifted_games(source, values["starts_at"])
@@ -1112,7 +1128,7 @@ def create_app(overrides: dict | None = None) -> Flask:
                 errors["image"] = str(e)
         if errors:
             delete_image(values.get("image"))
-            return form(request.form, errors, 400)
+            return form(submitted, errors, 400)
         if (rate_limited(f"create-ip:{client_ip()}", 5)
                 or rate_limited(f"create-email:{values['organizer_email']}", 5)):
             delete_image(values["image"])
